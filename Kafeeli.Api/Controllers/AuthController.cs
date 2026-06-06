@@ -106,7 +106,8 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("forgot-password")]
-    // Placeholder endpoint for requesting a password reset flow.
+    // Requests an Identity password reset token. Development only: the token is returned
+    // in the response for Swagger testing; later it should be sent by email.
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
     {
         var result = await _authService.ForgotPasswordAsync(request);
@@ -120,7 +121,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("reset-password")]
-    // Placeholder endpoint for completing a password reset flow.
+    // Completes the Identity password reset flow by validating the token and changing the password.
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
     {
         var result = await _authService.ResetPasswordAsync(request);

@@ -3,33 +3,37 @@ using Kafeeli.Core.DTOs.Auth;
 using Kafeeli.Core.ServiceContracts.Auth;
 using Kafeeli.Domain.Entities;
 using Kafeeli.Infrastructure.Data;
+using Kafeeli.Infrastructure.Options;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 
 namespace Kafeeli.Infrastructure.Auth;
 
 public class AuthLoginService : IAuthLoginService
 {
     private const int AccessTokenExpirationMinutes = 60;
-    private const int RefreshTokenExpirationDays = 7;
 
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtTokenService _jwtTokenService;
+    private readonly JwtOptions _jwtOptions;
 
     public AuthLoginService(
         AppDbContext context,
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
         IPasswordHasher passwordHasher,
-        IJwtTokenService jwtTokenService)
+        IJwtTokenService jwtTokenService,
+        IOptions<JwtOptions> jwtOptions)
     {
         _context = context;
         _userManager = userManager;
         _signInManager = signInManager;
         _passwordHasher = passwordHasher;
         _jwtTokenService = jwtTokenService;
+        _jwtOptions = jwtOptions.Value;
     }
 
     public async Task<Result<AuthResponse>> LoginAsync(LoginRequest request)
@@ -77,10 +81,12 @@ public class AuthLoginService : IAuthLoginService
         var roles = await _userManager.GetRolesAsync(user);
         var now = DateTime.UtcNow;
         var refreshToken = _jwtTokenService.GenerateRefreshToken();
+        var refreshTokenExpiresAt = GetRefreshTokenExpiresAt(request.RememberMe, now);
 
         // RefreshToken remains custom because JWT refresh-token rotation is app-specific.
         // The token value is still stored hashed.
-        _context.RefreshTokens.Add(CreateRefreshToken(user.Id, refreshToken, now));
+        // RememberMe does not make the access token longer. It only makes the refresh token last longer.
+        _context.RefreshTokens.Add(CreateRefreshToken(user.Id, refreshToken, now, refreshTokenExpiresAt));
         await _context.SaveChangesAsync();
 
         var authResponse = await CreateAuthResponseAsync(user, roles, refreshToken, now);
@@ -110,14 +116,27 @@ public class AuthLoginService : IAuthLoginService
         return email.Trim().ToLowerInvariant();
     }
 
-    private RefreshToken CreateRefreshToken(Guid userId, string refreshToken, DateTime now)
+    private DateTime GetRefreshTokenExpiresAt(bool rememberMe, DateTime now)
+    {
+        var expirationDays = rememberMe
+            ? _jwtOptions.RememberMeRefreshTokenExpirationDays
+            : _jwtOptions.RefreshTokenExpirationDays;
+
+        return now.AddDays(expirationDays);
+    }
+
+    private RefreshToken CreateRefreshToken(
+        Guid userId,
+        string refreshToken,
+        DateTime now,
+        DateTime expiresAt)
     {
         return new RefreshToken
         {
             Id = Guid.NewGuid(),
             UserId = userId,
             TokenHash = _passwordHasher.HashPassword(refreshToken),
-            ExpiresAt = now.AddDays(RefreshTokenExpirationDays),
+            ExpiresAt = expiresAt,
             CreatedAt = now
         };
     }

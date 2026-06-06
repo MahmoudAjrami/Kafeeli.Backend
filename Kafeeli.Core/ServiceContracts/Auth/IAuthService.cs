@@ -19,7 +19,7 @@ public interface IAuthService
 
     Task<Result<bool>> VerifyEmailAsync(VerifyEmailRequest request);
 
-    Task<Result<bool>> ForgotPasswordAsync(ForgotPasswordRequest request);
+    Task<Result<string>> ForgotPasswordAsync(ForgotPasswordRequest request);
 
     Task<Result<bool>> ResetPasswordAsync(ResetPasswordRequest request);
 }

@@ -58,7 +58,7 @@ public class AuthService : IAuthService
         return _emailVerificationService.VerifyEmailAsync(request);
     }
 
-    public Task<Result<bool>> ForgotPasswordAsync(ForgotPasswordRequest request)
+    public Task<Result<string>> ForgotPasswordAsync(ForgotPasswordRequest request)
     {
         return _passwordResetService.ForgotPasswordAsync(request);
     }

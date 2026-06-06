@@ -11,4 +11,6 @@ public class JwtOptions
     public int AccessTokenExpirationMinutes { get; set; }
 
     public int RefreshTokenExpirationDays { get; set; }
+
+    public int RememberMeRefreshTokenExpirationDays { get; set; }
 }
