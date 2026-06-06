@@ -14,6 +14,22 @@ public class GuardianConfiguration : IEntityTypeConfiguration<Guardian>
         builder.HasIndex(guardian => guardian.UserId)
             .IsUnique();
 
+        builder.Property(guardian => guardian.FirstName)
+            .IsRequired()
+            .HasMaxLength(150);
+
+        builder.Property(guardian => guardian.FatherName)
+            .IsRequired()
+            .HasMaxLength(150);
+
+        builder.Property(guardian => guardian.GrandfatherName)
+            .IsRequired()
+            .HasMaxLength(150);
+
+        builder.Property(guardian => guardian.FamilyName)
+            .IsRequired()
+            .HasMaxLength(150);
+
         builder.Property(guardian => guardian.NationalId)
             .IsRequired()
             .HasMaxLength(50);

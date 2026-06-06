@@ -5,9 +5,11 @@ namespace Kafeeli.Domain.Entities;
 
 public class Admin : BaseEntity
 {
+    // Admin is a Kafeeli business profile linked to the Identity authentication user.
+    // UserId stays Guid and will point to AspNetUsers in the Identity-backed schema.
     public Guid UserId { get; set; }
 
-    public User User { get; set; } = null!;
+    public ApplicationUser User { get; set; } = null!;
 
     public AdminLevel AdminLevel { get; set; }
 

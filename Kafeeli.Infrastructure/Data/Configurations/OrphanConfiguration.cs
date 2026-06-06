@@ -17,6 +17,22 @@ public class OrphanConfiguration : IEntityTypeConfiguration<Orphan>
         builder.HasIndex(orphan => orphan.FamilyId);
         builder.HasIndex(orphan => orphan.GuardianId);
 
+        builder.Property(orphan => orphan.FirstName)
+            .IsRequired()
+            .HasMaxLength(150);
+
+        builder.Property(orphan => orphan.FatherName)
+            .IsRequired()
+            .HasMaxLength(150);
+
+        builder.Property(orphan => orphan.GrandfatherName)
+            .IsRequired()
+            .HasMaxLength(150);
+
+        builder.Property(orphan => orphan.FamilyName)
+            .IsRequired()
+            .HasMaxLength(150);
+
         builder.Property(orphan => orphan.FullName)
             .IsRequired()
             .HasMaxLength(150);
@@ -45,10 +61,6 @@ public class OrphanConfiguration : IEntityTypeConfiguration<Orphan>
 
         builder.Property(orphan => orphan.CaseDescription)
             .HasMaxLength(1000)
-            .IsRequired(false);
-
-        builder.Property(orphan => orphan.FatherName)
-            .HasMaxLength(150)
             .IsRequired(false);
 
         builder.Property(orphan => orphan.MotherName)

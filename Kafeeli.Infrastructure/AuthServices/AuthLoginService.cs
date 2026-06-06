@@ -1,0 +1,145 @@
+using Kafeeli.Core.Common;
+using Kafeeli.Core.DTOs.Auth;
+using Kafeeli.Core.ServiceContracts.Auth;
+using Kafeeli.Domain.Entities;
+using Kafeeli.Infrastructure.Data;
+using Microsoft.AspNetCore.Identity;
+
+namespace Kafeeli.Infrastructure.Auth;
+
+public class AuthLoginService : IAuthLoginService
+{
+    private const int AccessTokenExpirationMinutes = 60;
+    private const int RefreshTokenExpirationDays = 7;
+
+    private readonly AppDbContext _context;
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly IPasswordHasher _passwordHasher;
+    private readonly IJwtTokenService _jwtTokenService;
+
+    public AuthLoginService(
+        AppDbContext context,
+        UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager,
+        IPasswordHasher passwordHasher,
+        IJwtTokenService jwtTokenService)
+    {
+        _context = context;
+        _userManager = userManager;
+        _signInManager = signInManager;
+        _passwordHasher = passwordHasher;
+        _jwtTokenService = jwtTokenService;
+    }
+
+    public async Task<Result<AuthResponse>> LoginAsync(LoginRequest request)
+    {
+        // UserManager finds Identity users, and SignInManager checks passwords using
+        // Identity's password hashing instead of the legacy custom password hash.
+        var errors = ValidateLoginRequest(request);
+
+        if (errors.Count > 0)
+        {
+            return Result<AuthResponse>.Failure(errors, "Login failed.");
+        }
+
+        var normalizedEmail = NormalizeEmail(request.Email);
+        var user = await _userManager.FindByEmailAsync(normalizedEmail);
+
+        if (user is null)
+        {
+            return Result<AuthResponse>.Failure("Invalid email or password.");
+        }
+
+        if (!user.IsActive)
+        {
+            return Result<AuthResponse>.Failure("User account is inactive.");
+        }
+
+        if (!user.EmailConfirmed)
+        {
+            // Login is blocked until Identity's EmailConfirmed flag is true.
+            // The flag is set by ConfirmEmailAsync after the user provides a valid token.
+            return Result<AuthResponse>.Failure("Please confirm your email before login.");
+        }
+
+        var passwordResult = await _signInManager.CheckPasswordSignInAsync(
+            user,
+            request.Password,
+            lockoutOnFailure: false);
+
+        if (!passwordResult.Succeeded)
+        {
+            return Result<AuthResponse>.Failure("Invalid email or password.");
+        }
+
+        // Identity roles replace the custom role table for Identity-created users.
+        var roles = await _userManager.GetRolesAsync(user);
+        var now = DateTime.UtcNow;
+        var refreshToken = _jwtTokenService.GenerateRefreshToken();
+
+        // RefreshToken remains custom because JWT refresh-token rotation is app-specific.
+        // The token value is still stored hashed.
+        _context.RefreshTokens.Add(CreateRefreshToken(user.Id, refreshToken, now));
+        await _context.SaveChangesAsync();
+
+        var authResponse = await CreateAuthResponseAsync(user, roles, refreshToken, now);
+
+        return Result<AuthResponse>.SuccessResult(authResponse, "Login successful.");
+    }
+
+    private static List<string> ValidateLoginRequest(LoginRequest request)
+    {
+        var errors = new List<string>();
+
+        if (string.IsNullOrWhiteSpace(request.Email))
+        {
+            errors.Add("Email is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Password))
+        {
+            errors.Add("Password is required.");
+        }
+
+        return errors;
+    }
+
+    private static string NormalizeEmail(string email)
+    {
+        return email.Trim().ToLowerInvariant();
+    }
+
+    private RefreshToken CreateRefreshToken(Guid userId, string refreshToken, DateTime now)
+    {
+        return new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            TokenHash = _passwordHasher.HashPassword(refreshToken),
+            ExpiresAt = now.AddDays(RefreshTokenExpirationDays),
+            CreatedAt = now
+        };
+    }
+
+    private async Task<AuthResponse> CreateAuthResponseAsync(
+        ApplicationUser user,
+        IEnumerable<string> roles,
+        string refreshToken,
+        DateTime now)
+    {
+        var roleList = roles.ToList();
+        var accessToken = _jwtTokenService.GenerateAccessToken(user, roleList);
+
+        return new AuthResponse
+        {
+            AccessToken = accessToken,
+            RefreshToken = refreshToken,
+            ExpiresAt = now.AddMinutes(AccessTokenExpirationMinutes),
+            UserId = user.Id,
+            FullName = user.FullName,
+            Email = user.Email ?? string.Empty,
+            Roles = roleList
+        };
+    }
+}

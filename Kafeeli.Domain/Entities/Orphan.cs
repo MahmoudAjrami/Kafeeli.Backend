@@ -13,6 +13,14 @@ public class Orphan : BaseEntity
 
     public Guardian Guardian { get; set; } = null!;
 
+    public string FirstName { get; set; } = string.Empty;
+
+    public string FatherName { get; set; } = string.Empty;
+
+    public string GrandfatherName { get; set; } = string.Empty;
+
+    public string FamilyName { get; set; } = string.Empty;
+
     public string FullName { get; set; } = string.Empty;
 
     public DateTime DateOfBirth { get; set; }
@@ -28,8 +36,6 @@ public class Orphan : BaseEntity
     public string EducationStatus { get; set; } = string.Empty;
 
     public string CaseDescription { get; set; } = string.Empty;
-
-    public string FatherName { get; set; } = string.Empty;
 
     public string MotherName { get; set; } = string.Empty;
 

@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using Kafeeli.Application.Interfaces.Users;
+using Kafeeli.Core.ServiceContracts.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,18 +7,21 @@ namespace Kafeeli.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/users")]
-// This controller requires a valid JWT token so we can verify authentication is wired correctly.
+// [Authorize] means every endpoint in this controller requires a valid JWT access token.
 [Authorize]
 public class UsersController : ControllerBase
 {
-    private readonly ICurrentUserService _currentUserService;
+    private readonly ICurrentUserGetterService _currentUserGetterService;
 
-    public UsersController(ICurrentUserService currentUserService)
+    // Constructor injection is the standard DI style in ASP.NET Core. It makes the service
+    // available to action methods without manually creating it inside the controller.
+    public UsersController(ICurrentUserGetterService currentUserGetterService)
     {
-        _currentUserService = currentUserService;
+        _currentUserGetterService = currentUserGetterService;
     }
 
     [HttpGet("me")]
+    // IActionResult is used because the endpoint may return 200 OK or 401 Unauthorized.
     // This endpoint reads the authenticated user's data from JWT claims only.
     // It is useful for confirming what identity information was embedded in the access token.
     public IActionResult GetMe()
@@ -51,6 +54,7 @@ public class UsersController : ControllerBase
     }
 
     [HttpGet("me/profile")]
+    // This endpoint returns the current user's database profile, not only the JWT values.
     public async Task<IActionResult> GetCurrentUserProfile()
     {
         // We parse the user id from ClaimTypes.NameIdentifier because the JWT has already been
@@ -64,7 +68,7 @@ public class UsersController : ControllerBase
 
         // Unlike /me, this endpoint loads the profile from the database. That makes it more accurate
         // for profile data because claims can become stale until the client receives a new token.
-        var result = await _currentUserService.GetCurrentUserProfileAsync(userId);
+        var result = await _currentUserGetterService.GetCurrentUserProfileAsync(userId);
 
         if (!result.Success)
         {

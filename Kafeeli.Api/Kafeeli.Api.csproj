@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Kafeeli.Application\Kafeeli.Application.csproj" />
+    <ProjectReference Include="..\Kafeeli.Core\Kafeeli.Core.csproj" />
     <ProjectReference Include="..\Kafeeli.Infrastructure\Kafeeli.Infrastructure.csproj" />
     <ProjectReference Include="..\Kafeeli.Shared\Kafeeli.Shared.csproj" />
   </ItemGroup>

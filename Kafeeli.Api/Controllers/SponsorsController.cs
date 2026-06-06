@@ -1,6 +1,6 @@
 using System.Security.Claims;
-using Kafeeli.Application.DTOs.Sponsors;
-using Kafeeli.Application.Interfaces.Sponsors;
+using Kafeeli.Core.DTOs.Sponsors;
+using Kafeeli.Core.ServiceContracts.Sponsors;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,19 +8,27 @@ namespace Kafeeli.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/sponsors")]
-// Only sponsors should manage their own sponsor profile. SuperAdmin is included so platform
-// administrators can inspect or correct sponsor profile data when operational support requires it.
+// Role-based authorization keeps this controller limited to Sponsor users. SuperAdmin is included
+// so platform administrators can inspect or correct sponsor profile data when support requires it.
 [Authorize(Roles = "Sponsor,SuperAdmin")]
 public class SponsorsController : ControllerBase
 {
-    private readonly ISponsorService _sponsorService;
+    private readonly ISponsorGetterService _sponsorGetterService;
+    private readonly ISponsorUpdaterService _sponsorUpdaterService;
 
-    public SponsorsController(ISponsorService sponsorService)
+    // The controller depends on small interfaces. This follows the Interface Segregation Principle:
+    // the GET endpoint uses a getter service, and the PUT endpoint uses an updater service.
+    public SponsorsController(
+        ISponsorGetterService sponsorGetterService,
+        ISponsorUpdaterService sponsorUpdaterService)
     {
-        _sponsorService = sponsorService;
+        _sponsorGetterService = sponsorGetterService;
+        _sponsorUpdaterService = sponsorUpdaterService;
     }
 
     [HttpGet("me")]
+    // IActionResult lets this action return 200 OK, 401 Unauthorized, or 404 Not Found.
+    // The endpoint returns the sponsor profile for the authenticated user.
     public async Task<IActionResult> GetCurrentSponsorProfile()
     {
         // The user id comes from the validated JWT token. [Authorize] verifies the token first,
@@ -32,7 +40,7 @@ public class SponsorsController : ControllerBase
 
         // Sponsor is linked to User by UserId, so the service uses this id to find the current
         // caller's sponsor profile without accepting a sponsor id from the route.
-        var result = await _sponsorService.GetCurrentSponsorProfileAsync(userId);
+        var result = await _sponsorGetterService.GetCurrentSponsorProfileAsync(userId);
 
         if (!result.Success)
         {
@@ -43,6 +51,7 @@ public class SponsorsController : ControllerBase
     }
 
     [HttpPut("me")]
+    // This endpoint updates the sponsor profile for the authenticated user.
     public async Task<IActionResult> UpdateCurrentSponsorProfile(UpdateSponsorProfileRequest request)
     {
         // The user id comes from the validated JWT token, not the request body, so users cannot
@@ -54,7 +63,7 @@ public class SponsorsController : ControllerBase
 
         // This endpoint updates Sponsor-specific profile fields only. User login data such as
         // email, phone number, password, and full name is intentionally not handled here.
-        var result = await _sponsorService.UpdateCurrentSponsorProfileAsync(userId, request);
+        var result = await _sponsorUpdaterService.UpdateCurrentSponsorProfileAsync(userId, request);
 
         if (!result.Success)
         {
@@ -66,6 +75,7 @@ public class SponsorsController : ControllerBase
 
     private bool TryGetCurrentUserId(out Guid userId)
     {
+        // NameIdentifier contains the User.Id value that was written into the JWT during login.
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         return Guid.TryParse(userIdClaim, out userId);

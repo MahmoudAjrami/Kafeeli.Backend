@@ -1,18 +1,19 @@
 using Kafeeli.Domain.Entities;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kafeeli.Infrastructure.Data;
 
-public class AppDbContext : DbContext
+// IdentityDbContext adds the ASP.NET Core Identity tables automatically.
+// ApplicationUser is Kafeeli's Identity user class, and IdentityRole<Guid>
+// gives role management the same Guid key type as the user id.
+public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
 {
     public AppDbContext(DbContextOptions<AppDbContext> options)
         : base(options)
     {
     }
-
-    public DbSet<User> Users { get; set; }
-
-    public DbSet<UserRole> UserRoles { get; set; }
 
     public DbSet<Sponsor> Sponsors { get; set; }
 
@@ -21,10 +22,6 @@ public class AppDbContext : DbContext
     public DbSet<Admin> Admins { get; set; }
 
     public DbSet<RefreshToken> RefreshTokens { get; set; }
-
-    public DbSet<EmailVerificationToken> EmailVerificationTokens { get; set; }
-
-    public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
 
     public DbSet<GuardianDocument> GuardianDocuments { get; set; }
 
@@ -64,8 +61,9 @@ public class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
-
+        // Identity must configure its built-in tables before our custom entity configurations run.
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
     }
 }

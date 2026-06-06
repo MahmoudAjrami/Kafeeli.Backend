@@ -5,9 +5,11 @@ namespace Kafeeli.Domain.Entities;
 
 public class Notification : BaseEntity
 {
+    // Notifications belong to the Identity user account.
+    // UserId remains Guid so it can reference ApplicationUser.Id.
     public Guid UserId { get; set; }
 
-    public User User { get; set; } = null!;
+    public ApplicationUser User { get; set; } = null!;
 
     public string Title { get; set; } = string.Empty;
 
