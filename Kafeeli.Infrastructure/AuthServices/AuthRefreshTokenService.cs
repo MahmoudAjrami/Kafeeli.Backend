@@ -12,6 +12,7 @@ public class AuthRefreshTokenService : IAuthRefreshTokenService
 {
     private const int AccessTokenExpirationMinutes = 60;
     private const int RefreshTokenExpirationDays = 7;
+    private const string InvalidRefreshTokenMessage = "رمز التحديث غير صالح أو منتهي الصلاحية.";
 
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
@@ -30,18 +31,10 @@ public class AuthRefreshTokenService : IAuthRefreshTokenService
         _jwtTokenService = jwtTokenService;
     }
 
-    public async Task<Result<AuthResponse>> RefreshTokenAsync(RefreshTokenRequest request)
+    public async Task<Result<RefreshTokenResponse>> RefreshTokenAsync(RefreshTokenRequest request)
     {
-        // This service follows the Single Responsibility Principle: it only refreshes tokens.
-        if (string.IsNullOrWhiteSpace(request.RefreshToken))
-        {
-            return Result<AuthResponse>.Failure("Refresh token is required.");
-        }
-
         var now = DateTime.UtcNow;
 
-        // The custom RefreshToken table is still used because JWT refresh-token rotation
-        // is application-specific. Tokens are stored hashed, not as plain values.
         var refreshTokens = await _context.RefreshTokens
             .Include(refreshToken => refreshToken.User)
             .Where(refreshToken =>
@@ -49,26 +42,23 @@ public class AuthRefreshTokenService : IAuthRefreshTokenService
                 refreshToken.ExpiresAt > now)
             .ToListAsync();
 
-        // The client sends the plain refresh token. We verify it against each stored hash.
         var matchedRefreshToken = refreshTokens
             .FirstOrDefault(refreshToken =>
                 _passwordHasher.VerifyPassword(request.RefreshToken, refreshToken.TokenHash));
 
         if (matchedRefreshToken is null)
         {
-            return Result<AuthResponse>.Failure("Invalid refresh token.");
+            return Result<RefreshTokenResponse>.Failure(InvalidRefreshTokenMessage);
         }
 
         var user = matchedRefreshToken.User;
         if (user is null || !user.IsActive)
         {
-            return Result<AuthResponse>.Failure("Invalid refresh token.");
+            return Result<RefreshTokenResponse>.Failure(InvalidRefreshTokenMessage);
         }
 
-        // Roles are now loaded from Identity instead of the legacy UserRoles table.
         var roles = await _userManager.GetRolesAsync(user);
 
-        // Revoke the old token before issuing a replacement so each refresh token is single-use.
         matchedRefreshToken.RevokedAt = now;
         matchedRefreshToken.UpdatedAt = now;
 
@@ -77,9 +67,9 @@ public class AuthRefreshTokenService : IAuthRefreshTokenService
         _context.RefreshTokens.Add(CreateRefreshToken(matchedRefreshToken.UserId, newRefreshToken, now));
         await _context.SaveChangesAsync();
 
-        var authResponse = CreateAuthResponse(user, roles, newRefreshToken, now);
+        var response = CreateRefreshTokenResponse(user, roles, newRefreshToken, now);
 
-        return Result<AuthResponse>.SuccessResult(authResponse, "Token refreshed successfully.");
+        return Result<RefreshTokenResponse>.SuccessResult(response, "تم تحديث رمز الوصول بنجاح.");
     }
 
     private RefreshToken CreateRefreshToken(Guid userId, string refreshToken, DateTime now)
@@ -94,24 +84,19 @@ public class AuthRefreshTokenService : IAuthRefreshTokenService
         };
     }
 
-    private AuthResponse CreateAuthResponse(
+    private RefreshTokenResponse CreateRefreshTokenResponse(
         ApplicationUser user,
         IEnumerable<string> roles,
         string refreshToken,
         DateTime now)
     {
-        var roleList = roles.ToList();
-        var accessToken = _jwtTokenService.GenerateAccessToken(user, roleList);
+        var accessToken = _jwtTokenService.GenerateAccessToken(user, roles.ToList());
 
-        return new AuthResponse
+        return new RefreshTokenResponse
         {
             AccessToken = accessToken,
             RefreshToken = refreshToken,
-            ExpiresAt = now.AddMinutes(AccessTokenExpirationMinutes),
-            UserId = user.Id,
-            FullName = user.FullName,
-            Email = user.Email ?? string.Empty,
-            Roles = roleList
+            ExpiresAt = now.AddMinutes(AccessTokenExpirationMinutes)
         };
     }
 }

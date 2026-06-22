@@ -1,4 +1,5 @@
 using Kafeeli.Core.DTOs.Auth;
+using Kafeeli.Core.Common;
 using Kafeeli.Core.ServiceContracts.Auth;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,22 +9,42 @@ namespace Kafeeli.Api.Controllers;
 [Route("api/v1/auth")]
 public class AuthController : ControllerBase
 {
-    private readonly IAuthService _authService;
+    private const string InvalidCredentialsMessage = "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
 
-    // AuthController depends on one auth contract so the controller stays simple
-    // and junior-friendly while business logic remains inside services.
-    public AuthController(IAuthService authService)
+    private readonly IAuthRegisterService _authRegisterService;
+    private readonly IAuthLoginService _authLoginService;
+    private readonly IAuthRefreshTokenService _authRefreshTokenService;
+    private readonly IEmailVerificationService _emailVerificationService;
+    private readonly IPasswordResetService _passwordResetService;
+
+    // AuthController depends on focused services so each auth use case stays simple and explicit.
+    public AuthController(
+        IAuthRegisterService authRegisterService,
+        IAuthLoginService authLoginService,
+        IAuthRefreshTokenService authRefreshTokenService,
+        IEmailVerificationService emailVerificationService,
+        IPasswordResetService passwordResetService)
     {
-        _authService = authService;
+        _authRegisterService = authRegisterService;
+        _authLoginService = authLoginService;
+        _authRefreshTokenService = authRefreshTokenService;
+        _emailVerificationService = emailVerificationService;
+        _passwordResetService = passwordResetService;
     }
 
-    [HttpPost("register-Sponsor")]
-    // IActionResult lets this endpoint return different HTTP responses, such as 200 OK
-    // for success or 400 Bad Request when validation or registration fails.
-    public async Task<IActionResult> RegisterSponsor([FromBody] SponsorRegisterRequest request)
+    /// <summary>
+    /// Registers a new Sponsor or Guardian account.
+    /// </summary>
+    /// <param name="request">Unified registration details.</param>
+    /// <returns>The created account result without authentication tokens.</returns>
+    [HttpPost("register")]
+    [ProducesResponseType(typeof(Result<RegisterResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Result<RegisterResponse>), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
-        // Register creates the user account, assigns a role, and returns JWT tokens.
-        var result = await _authService.RegisterAsync(request);
+        // One endpoint is used because Sponsor and Guardian share the same registration fields.
+        // AccountType tells the service which business profile should be created after Identity creates the login user.
+        var result = await _authRegisterService.RegisterAsync(request);
 
         if (!result.Success)
         {
@@ -33,40 +54,43 @@ public class AuthController : ControllerBase
         return Ok(result);
     }
 
-    [HttpPost("register-guardian")]
-    // Guardian registration has a separate endpoint because guardians must provide profile
-    // details such as NationalId, Address, and City during registration.
-    public async Task<IActionResult> RegisterGuardian([FromBody] GuardianRegisterRequest request)
-    {
-        var result = await _authService.RegisterGuardianAsync(request);
-
-        if (!result.Success)
-        {
-            return BadRequest(result);
-        }
-
-        return Ok(result);
-    }
-
+    /// <summary>
+    /// Logs in a user with email and password.
+    /// </summary>
+    /// <param name="request">Login details.</param>
+    /// <returns>The authentication tokens for the user.</returns>
     [HttpPost("login")]
-    // Login checks the user's credentials and returns access and refresh tokens when valid.
+    [ProducesResponseType(typeof(Result<AuthResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Result<AuthResponse>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(Result<AuthResponse>), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
-        var result = await _authService.LoginAsync(request);
+        var result = await _authLoginService.LoginAsync(request);
 
         if (!result.Success)
         {
+            if (result.Message == InvalidCredentialsMessage)
+            {
+                return Unauthorized(result);
+            }
+
             return BadRequest(result);
         }
 
         return Ok(result);
     }
 
+    /// <summary>
+    /// Refreshes an access token using a refresh token.
+    /// </summary>
+    /// <param name="request">Refresh token details.</param>
+    /// <returns>A new authentication token result.</returns>
     [HttpPost("refresh-token")]
-    // Refresh token creates a new access token without asking the user to enter the password again.
+    [ProducesResponseType(typeof(Result<RefreshTokenResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Result<RefreshTokenResponse>), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest request)
     {
-        var result = await _authService.RefreshTokenAsync(request);
+        var result = await _authRefreshTokenService.RefreshTokenAsync(request);
 
         if (!result.Success)
         {
@@ -76,12 +100,18 @@ public class AuthController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>
+    /// Sends an email confirmation link when applicable.
+    /// </summary>
+    /// <param name="request">Email confirmation request details.</param>
+    /// <returns>The email confirmation result.</returns>
     [HttpPost("send-email-confirmation")]
-    // Development endpoint for generating an Identity email confirmation token.
-    // In a later phase, the token will be sent by email instead of returned in the API response.
+    [ProducesResponseType(typeof(Result<bool>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Result<bool>), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SendEmailConfirmation([FromBody] SendEmailConfirmationRequest request)
     {
-        var result = await _authService.SendEmailConfirmationAsync(request);
+        // send-email-confirmation is used for resend when a registered user needs a new verification link.
+        var result = await _emailVerificationService.SendEmailConfirmationAsync(request);
 
         if (!result.Success)
         {
@@ -91,11 +121,18 @@ public class AuthController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>
+    /// Verifies a user's email confirmation request.
+    /// </summary>
+    /// <param name="request">Email verification details.</param>
+    /// <returns>The email verification result.</returns>
     [HttpPost("verify-email")]
-    // Verifies the Identity email confirmation token and marks the user email as confirmed.
+    [ProducesResponseType(typeof(Result<bool>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Result<bool>), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailRequest request)
     {
-        var result = await _authService.VerifyEmailAsync(request);
+        // verify-email confirms the Identity request and updates EmailConfirmed in AspNetUsers.
+        var result = await _emailVerificationService.VerifyEmailAsync(request);
 
         if (!result.Success)
         {
@@ -105,12 +142,17 @@ public class AuthController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>
+    /// Sends a password reset link when the email belongs to an account.
+    /// </summary>
+    /// <param name="request">Forgot password request details.</param>
+    /// <returns>A generic password reset request result.</returns>
     [HttpPost("forgot-password")]
-    // Requests an Identity password reset token. Development only: the token is returned
-    // in the response for Swagger testing; later it should be sent by email.
+    [ProducesResponseType(typeof(Result<bool>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Result<bool>), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
     {
-        var result = await _authService.ForgotPasswordAsync(request);
+        var result = await _passwordResetService.ForgotPasswordAsync(request);
 
         if (!result.Success)
         {
@@ -120,11 +162,17 @@ public class AuthController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>
+    /// Resets a user's password using a reset request.
+    /// </summary>
+    /// <param name="request">Reset password details.</param>
+    /// <returns>The password reset result.</returns>
     [HttpPost("reset-password")]
-    // Completes the Identity password reset flow by validating the token and changing the password.
+    [ProducesResponseType(typeof(Result<bool>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Result<bool>), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
     {
-        var result = await _authService.ResetPasswordAsync(request);
+        var result = await _passwordResetService.ResetPasswordAsync(request);
 
         if (!result.Success)
         {

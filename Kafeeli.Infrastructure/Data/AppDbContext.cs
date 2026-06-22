@@ -13,6 +13,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
     public AppDbContext(DbContextOptions<AppDbContext> options)
         : base(options)
     {
+
     }
 
     public DbSet<Sponsor> Sponsors { get; set; }
@@ -22,6 +23,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
     public DbSet<Admin> Admins { get; set; }
 
     public DbSet<RefreshToken> RefreshTokens { get; set; }
+
+    public DbSet<EmailConfirmationResendRequest> EmailConfirmationResendRequests { get; set; }
 
     public DbSet<GuardianDocument> GuardianDocuments { get; set; }
 

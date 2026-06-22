@@ -30,9 +30,19 @@ public class SponsorConfiguration : IEntityTypeConfiguration<Sponsor>
             .IsRequired()
             .HasMaxLength(150);
 
+        builder.Property(sponsor => sponsor.DateOfBirth)
+            .IsRequired();
+
+        builder.Property(sponsor => sponsor.Gender)
+            .IsRequired();
+
+        builder.Property(sponsor => sponsor.City)
+            .HasMaxLength(100)
+            .IsRequired();
+
         builder.Property(sponsor => sponsor.Country)
             .HasMaxLength(100)
-            .IsRequired(false);
+            .IsRequired();
 
         builder.Property(sponsor => sponsor.ProfileImagePath)
             .HasMaxLength(500)

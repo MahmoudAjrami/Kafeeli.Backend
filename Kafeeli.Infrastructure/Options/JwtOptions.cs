@@ -8,9 +8,21 @@ public class JwtOptions
 
     public string SecretKey { get; set; } = string.Empty;
 
-    public int AccessTokenExpirationMinutes { get; set; }
+    public string Key
+    {
+        get => SecretKey;
+        set => SecretKey = value;
+    }
 
-    public int RefreshTokenExpirationDays { get; set; }
+    public int AccessTokenExpirationMinutes { get; set; } = 60;
 
-    public int RememberMeRefreshTokenExpirationDays { get; set; }
+    public int ExpiryMinutes
+    {
+        get => AccessTokenExpirationMinutes;
+        set => AccessTokenExpirationMinutes = value;
+    }
+
+    public int RefreshTokenExpirationDays { get; set; } = 7;
+
+    public int RememberMeRefreshTokenExpirationDays { get; set; } = 30;
 }

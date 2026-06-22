@@ -31,23 +31,28 @@ public class GuardianConfiguration : IEntityTypeConfiguration<Guardian>
             .HasMaxLength(150);
 
         builder.Property(guardian => guardian.NationalId)
-            .IsRequired()
+            .IsRequired(false)
             .HasMaxLength(50);
 
         builder.HasIndex(guardian => guardian.NationalId)
-            .IsUnique();
+            .IsUnique()
+            .HasFilter("[NationalId] IS NOT NULL");
 
         builder.Property(guardian => guardian.DateOfBirth)
-            .IsRequired(false);
+            .IsRequired();
 
         builder.Property(guardian => guardian.Gender)
-            .IsRequired(false);
+            .IsRequired();
 
         builder.Property(guardian => guardian.Address)
-            .IsRequired()
-            .HasMaxLength(300);
+            .HasMaxLength(300)
+            .IsRequired(false);
 
         builder.Property(guardian => guardian.City)
+            .IsRequired()
+            .HasMaxLength(100);
+
+        builder.Property(guardian => guardian.Country)
             .IsRequired()
             .HasMaxLength(100);
 

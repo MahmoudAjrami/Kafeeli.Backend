@@ -9,7 +9,7 @@ public interface IPasswordResetService
     // It follows the Interface Segregation Principle by keeping password reset
     // separate from registration, login, token refresh, and email verification.
     // The implementation lives in Infrastructure.
-    Task<Result<string>> ForgotPasswordAsync(ForgotPasswordRequest request);
+    Task<Result<bool>> ForgotPasswordAsync(ForgotPasswordRequest request);
 
     Task<Result<bool>> ResetPasswordAsync(ResetPasswordRequest request);
 }

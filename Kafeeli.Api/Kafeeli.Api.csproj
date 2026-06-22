@@ -1,9 +1,12 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+    <UserSecretsId>27d4e651-cd80-4e58-b9d2-af3621d47636</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,6 +22,11 @@
     <ProjectReference Include="..\Kafeeli.Core\Kafeeli.Core.csproj" />
     <ProjectReference Include="..\Kafeeli.Infrastructure\Kafeeli.Infrastructure.csproj" />
     <ProjectReference Include="..\Kafeeli.Shared\Kafeeli.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Remove="artifacts\**" />
+    <None Remove="artifacts\**" />
   </ItemGroup>
 
 </Project>

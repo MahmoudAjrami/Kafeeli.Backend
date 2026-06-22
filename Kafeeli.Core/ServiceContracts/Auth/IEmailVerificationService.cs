@@ -9,7 +9,9 @@ public interface IEmailVerificationService
     // It follows the Interface Segregation Principle by keeping this use case
     // separate from login, registration, token refresh, and password reset.
     // The implementation lives in Infrastructure.
-    Task<Result<string>> SendEmailConfirmationAsync(SendEmailConfirmationRequest request);
+    Task<Result<bool>> SendEmailConfirmationAsync(SendEmailConfirmationRequest request);
+
+    Task<Result<bool>> SendInitialEmailConfirmationAsync(SendEmailConfirmationRequest request);
 
     Task<Result<bool>> VerifyEmailAsync(VerifyEmailRequest request);
 }

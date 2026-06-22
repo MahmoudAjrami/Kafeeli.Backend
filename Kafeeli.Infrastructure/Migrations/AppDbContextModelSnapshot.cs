@@ -275,6 +275,37 @@ namespace Kafeeli.Infrastructure.Migrations
                     b.ToTable("Certificates");
                 });
 
+            modelBuilder.Entity("Kafeeli.Domain.Entities.EmailConfirmationResendRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("Email", "CreatedAt");
+
+                    b.ToTable("EmailConfirmationResendRequests");
+                });
+
             modelBuilder.Entity("Kafeeli.Domain.Entities.Family", b =>
                 {
                     b.Property<Guid>("Id")
@@ -330,7 +361,6 @@ namespace Kafeeli.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Address")
-                        .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
@@ -345,10 +375,15 @@ namespace Kafeeli.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("Country")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<DateTime?>("DateOfBirth")
+                    b.Property<DateTime>("DateOfBirth")
                         .HasColumnType("datetime2");
 
                     b.Property<int?>("FamilyMembersCount")
@@ -369,7 +404,7 @@ namespace Kafeeli.Infrastructure.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
-                    b.Property<int?>("Gender")
+                    b.Property<int>("Gender")
                         .HasColumnType("int");
 
                     b.Property<string>("GrandfatherName")
@@ -381,7 +416,6 @@ namespace Kafeeli.Infrastructure.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("NationalId")
-                        .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
@@ -407,7 +441,8 @@ namespace Kafeeli.Infrastructure.Migrations
                     b.HasIndex("ApprovedByAdminId");
 
                     b.HasIndex("NationalId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[NationalId] IS NOT NULL");
 
                     b.HasIndex("UserId")
                         .IsUnique();
@@ -1099,11 +1134,20 @@ namespace Kafeeli.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("Country")
+                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DateOfBirth")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("FamilyName")
@@ -1120,6 +1164,9 @@ namespace Kafeeli.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("Gender")
+                        .HasColumnType("int");
 
                     b.Property<string>("GrandfatherName")
                         .IsRequired()
@@ -1552,6 +1599,17 @@ namespace Kafeeli.Infrastructure.Migrations
                     b.Navigation("Sponsorship");
                 });
 
+            modelBuilder.Entity("Kafeeli.Domain.Entities.EmailConfirmationResendRequest", b =>
+                {
+                    b.HasOne("Kafeeli.Domain.Entities.ApplicationUser", "User")
+                        .WithMany("EmailConfirmationResendRequests")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Kafeeli.Domain.Entities.Family", b =>
                 {
                     b.HasOne("Kafeeli.Domain.Entities.Guardian", "Guardian")
@@ -1946,6 +2004,8 @@ namespace Kafeeli.Infrastructure.Migrations
             modelBuilder.Entity("Kafeeli.Domain.Entities.ApplicationUser", b =>
                 {
                     b.Navigation("Admin");
+
+                    b.Navigation("EmailConfirmationResendRequests");
 
                     b.Navigation("Guardian");
 

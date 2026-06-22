@@ -1,4 +1,5 @@
 using Kafeeli.Domain.Common;
+using Kafeeli.Domain.Enums;
 
 namespace Kafeeli.Domain.Entities;
 
@@ -17,6 +18,12 @@ public class Sponsor : BaseEntity
     public string GrandfatherName { get; set; } = string.Empty;
 
     public string FamilyName { get; set; } = string.Empty;
+
+    public DateTime DateOfBirth { get; set; }
+
+    public Gender Gender { get; set; }
+
+    public string City { get; set; } = string.Empty;
 
     public string Country { get; set; } = string.Empty;
 

@@ -12,6 +12,7 @@ namespace Kafeeli.Infrastructure.Auth;
 public class AuthLoginService : IAuthLoginService
 {
     private const int AccessTokenExpirationMinutes = 60;
+    private const string InvalidCredentialsMessage = "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
 
     private readonly AppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
@@ -38,33 +39,22 @@ public class AuthLoginService : IAuthLoginService
 
     public async Task<Result<AuthResponse>> LoginAsync(LoginRequest request)
     {
-        // UserManager finds Identity users, and SignInManager checks passwords using
-        // Identity's password hashing instead of the legacy custom password hash.
-        var errors = ValidateLoginRequest(request);
-
-        if (errors.Count > 0)
-        {
-            return Result<AuthResponse>.Failure(errors, "Login failed.");
-        }
-
         var normalizedEmail = NormalizeEmail(request.Email);
         var user = await _userManager.FindByEmailAsync(normalizedEmail);
 
         if (user is null)
         {
-            return Result<AuthResponse>.Failure("Invalid email or password.");
+            return Result<AuthResponse>.Failure(InvalidCredentialsMessage);
         }
 
         if (!user.IsActive)
         {
-            return Result<AuthResponse>.Failure("User account is inactive.");
+            return Result<AuthResponse>.Failure(InvalidCredentialsMessage);
         }
 
         if (!user.EmailConfirmed)
         {
-            // Login is blocked until Identity's EmailConfirmed flag is true.
-            // The flag is set by ConfirmEmailAsync after the user provides a valid token.
-            return Result<AuthResponse>.Failure("Please confirm your email before login.");
+            return Result<AuthResponse>.Failure("يرجى تأكيد بريدك الإلكتروني قبل تسجيل الدخول.");
         }
 
         var passwordResult = await _signInManager.CheckPasswordSignInAsync(
@@ -74,41 +64,20 @@ public class AuthLoginService : IAuthLoginService
 
         if (!passwordResult.Succeeded)
         {
-            return Result<AuthResponse>.Failure("Invalid email or password.");
+            return Result<AuthResponse>.Failure(InvalidCredentialsMessage);
         }
 
-        // Identity roles replace the custom role table for Identity-created users.
         var roles = await _userManager.GetRolesAsync(user);
         var now = DateTime.UtcNow;
         var refreshToken = _jwtTokenService.GenerateRefreshToken();
         var refreshTokenExpiresAt = GetRefreshTokenExpiresAt(request.RememberMe, now);
 
-        // RefreshToken remains custom because JWT refresh-token rotation is app-specific.
-        // The token value is still stored hashed.
-        // RememberMe does not make the access token longer. It only makes the refresh token last longer.
         _context.RefreshTokens.Add(CreateRefreshToken(user.Id, refreshToken, now, refreshTokenExpiresAt));
         await _context.SaveChangesAsync();
 
-        var authResponse = await CreateAuthResponseAsync(user, roles, refreshToken, now);
+        var authResponse = CreateAuthResponse(user, roles, refreshToken, now);
 
-        return Result<AuthResponse>.SuccessResult(authResponse, "Login successful.");
-    }
-
-    private static List<string> ValidateLoginRequest(LoginRequest request)
-    {
-        var errors = new List<string>();
-
-        if (string.IsNullOrWhiteSpace(request.Email))
-        {
-            errors.Add("Email is required.");
-        }
-
-        if (string.IsNullOrWhiteSpace(request.Password))
-        {
-            errors.Add("Password is required.");
-        }
-
-        return errors;
+        return Result<AuthResponse>.SuccessResult(authResponse, "تم تسجيل الدخول بنجاح.");
     }
 
     private static string NormalizeEmail(string email)
@@ -141,7 +110,7 @@ public class AuthLoginService : IAuthLoginService
         };
     }
 
-    private async Task<AuthResponse> CreateAuthResponseAsync(
+    private AuthResponse CreateAuthResponse(
         ApplicationUser user,
         IEnumerable<string> roles,
         string refreshToken,

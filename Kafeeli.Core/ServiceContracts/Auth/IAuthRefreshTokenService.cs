@@ -9,5 +9,5 @@ public interface IAuthRefreshTokenService
     // It follows the Interface Segregation Principle by keeping token refresh separate
     // from registration, login, email verification, and password reset work.
     // The implementation lives in Infrastructure.
-    Task<Result<AuthResponse>> RefreshTokenAsync(RefreshTokenRequest request);
+    Task<Result<RefreshTokenResponse>> RefreshTokenAsync(RefreshTokenRequest request);
 }

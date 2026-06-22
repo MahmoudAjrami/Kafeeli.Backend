@@ -23,37 +23,26 @@ public class CurrentUserGetterService : ICurrentUserGetterService
 
     public async Task<Result<CurrentUserProfileResponse>> GetCurrentUserProfileAsync(Guid userId)
     {
-        // This service follows the Single Responsibility Principle: it only reads the current user profile.
-        // The userId comes from the validated JWT token in the controller.
-        // Include loads profile rows; roles now come from ASP.NET Core Identity.
         var user = await _context.Users
-            .Include(user => user.Sponsor)
-            .Include(user => user.Guardian)
-            .Include(user => user.Admin)
             .FirstOrDefaultAsync(user => user.Id == userId);
 
         if (user is null)
         {
-            return Result<CurrentUserProfileResponse>.Failure("User profile was not found.");
+            return Result<CurrentUserProfileResponse>.Failure("لم يتم العثور على المستخدم.");
         }
 
         var roles = await _userManager.GetRolesAsync(user);
 
-        // The API returns a DTO instead of the Identity entity so only safe, client-focused fields are exposed.
         var response = new CurrentUserProfileResponse
         {
             UserId = user.Id,
             FullName = user.FullName,
             Email = user.Email ?? string.Empty,
-            PhoneNumber = user.PhoneNumber ?? string.Empty,
-            IsEmailVerified = user.EmailConfirmed,
-            IsActive = user.IsActive,
-            Roles = roles.ToList(),
-            HasSponsorProfile = user.Sponsor != null,
-            HasGuardianProfile = user.Guardian != null,
-            HasAdminProfile = user.Admin != null
+            Roles = roles.ToList()
         };
 
-        return Result<CurrentUserProfileResponse>.SuccessResult(response, "Current user profile loaded successfully.");
+        return Result<CurrentUserProfileResponse>.SuccessResult(
+            response,
+            "تم جلب بيانات المستخدم بنجاح.");
     }
 }
